@@ -213,7 +213,10 @@ def main():
         ("Trazabilidad completa", "trazabilidad_completa"), ("Hallazgos con prioridad alta", "prioridad_alta"),
     ]
     nombres = list(resultados)
-    md = ["| Métrica | " + " | ".join(nombres) + " |", "|---|" + "---|" * len(nombres)]
+    if not nombres:
+        print("No hay corridas para medir. Corre primero: python evaluacion/correr_langchain.py --corridas 1")
+        return
+    md =["| Métrica | " + " | ".join(nombres) + " |", "|---|" + "---|" * len(nombres)]
     for etiqueta, clave in filas_tabla:
         md.append(f"| {etiqueta} | " + " | ".join(fmt(resultados[n].get(clave)) for n in nombres) + " |")
     md += ["", "Detecciones por PR (criterio flexible):", "",

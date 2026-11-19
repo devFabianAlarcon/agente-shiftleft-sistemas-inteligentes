@@ -1,0 +1,11 @@
+modo,numero_pr,corrida,ejecucion,exito,hallazgos,intentos,segundos,error
+langchain,1,1,langchain-pr1-c1,True,1,1,113.0,
+experto,1,1,experto-pr1-c1,True,1,1,18.6,
+langchain,2,1,langchain-pr2-c1,True,2,1,97.6,
+experto,2,1,experto-pr2-c1,True,2,1,36.1,
+langchain,3,1,langchain-pr3-c1,True,1,1,90.8,
+experto,3,1,experto-pr3-c1,True,1,1,18.8,
+langchain,4,1,langchain-pr4-c1,True,1,1,127.0,
+experto,4,1,experto-pr4-c1,True,1,1,20.0,
+langchain,5,1,langchain-pr5-c1,True,3,1,84.5,
+experto,5,1,experto-pr5-c1,True,1,1,27.8,
