@@ -1,5 +1,6 @@
-# Niveles 2 y 3 (LangChain): corre el agente de este repositorio sobre el pull request,
-# publica el reporte como comentario en el PR y avisa por Telegram si hay prioridad alta.
+# Niveles 2 y 3 (LangChain): corre el agente de este repositorio sobre el pull request dos
+# veces (solo modelo, y modelo + sistema experto), publica cada reporte como comentario en
+# el PR y avisa por Telegram si las reglas concluyen prioridad alta.
 #
 # Se usa el código del agente que está en main, nunca el de la rama del PR: el cambio del
 # PR solo se LEE por la API de GitHub (título, historia de usuario y diff), no se ejecuta.
@@ -58,11 +59,23 @@ jobs:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
         run: python agente/base_conocimiento.py
 
-      - name: Analizar el pull request
+      # Nivel 2: el agente ReAct decide las amenazas. Publica su propio comentario en el PR.
+      - name: Analizar con el agente (solo modelo de lenguaje)
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NUMERO_PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: python agente/ejecutar.py "$NUMERO_PR" --comentar
+
+      # Nivel 3: el modelo extrae hechos y el sistema experto decide. Publica un segundo
+      # comentario con la traza de reglas y es el que avisa por Telegram (regla R10).
+      # Corre aunque el paso anterior haya fallado, para tener siempre las dos revisiones.
+      - name: Analizar con el sistema experto
+        if: ${{ !cancelled() }}
         env:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           NUMERO_PR: ${{ github.event.pull_request.number || inputs.pr }}
-        run: python agente/ejecutar.py "$NUMERO_PR" --comentar --telegram
+        run: python agente/ejecutar.py "$NUMERO_PR" --reglas --comentar --telegram

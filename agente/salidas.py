@@ -21,7 +21,7 @@ COLUMNAS = ["fecha", "ejecucion", "numero_pr", "titulo", "id_amenaza", "stride",
             "descripcion", "cwe", "control", "id_requisito", "criterio_gherkin", "id_prueba",
             "tipo_prueba", "prioridad", "evidencia"]
 
-MARCA = "<!-- agente-shiftleft -->"   # identifica el comentario del agente para actualizarlo
+MARCA = "<!-- agente-shiftleft:{modo} -->"   # identifica el comentario de cada modo para actualizarlo
 SIN_ANALISIS = "Sin análisis"         # el modelo no entregó un análisis en ningún intento
 
 
@@ -84,10 +84,11 @@ def _celda(texto) -> str:
     return str(texto).replace("|", "\\|").replace("\n", "<br>")
 
 
-def armar_comentario(pr: dict, filas: list[dict], segundos: float) -> str:
-    """Reporte en Markdown para publicar en el PR."""
+def armar_comentario(pr: dict, filas: list[dict], segundos: float,
+                     modo: str = "agente LangChain", detalle: str = "") -> str:
+    """Reporte en Markdown para publicar en el PR. `detalle` es texto opcional plegable."""
     reales = _reales(filas)
-    lineas = [MARCA, f"## 🔐 Revisión de seguridad del PR #{pr['numero_pr']} (agente LangChain)", ""]
+    lineas = [MARCA.format(modo=modo), f"## 🔐 Revisión de seguridad del PR #{pr['numero_pr']} ({modo})", ""]
     if filas[0]["stride"] == SIN_ANALISIS:
         lineas.append("⚠️ El agente no pudo completar el análisis (el modelo se negó a responder o "
                       "falló). Este cambio **no fue revisado**: hay que relanzar la revisión.")
@@ -103,6 +104,9 @@ def armar_comentario(pr: dict, filas: list[dict], segundos: float) -> str:
                 f"| {f['id_amenaza']} | {_celda(f['stride'])} | {f['cwe']} | {_celda(f['descripcion'])} "
                 f"| {_celda(f['control'])} | **{f['id_requisito']}**<br>{_celda(f['criterio_gherkin'])} "
                 f"| **{f['id_prueba']}**<br>{f['tipo_prueba']} | {f['prioridad']} |")
+    if detalle:
+        lineas += ["", "<details><summary>Cómo se llegó a esta conclusión (traza del sistema experto)</summary>",
+                   "", "```", detalle, "```", "", "</details>"]
     lineas += ["", f"<sub>Análisis automático en {segundos} s · ejecución {filas[0]['ejecucion']}</sub>"]
     return "\n".join(lineas)
 
@@ -116,7 +120,8 @@ def comentar_pr(numero: int, texto: str) -> str:
     comentarios = requests.get(f"{api}/{numero}/comments", headers=cabeceras,
                                params={"per_page": 100}, timeout=30)
     comentarios.raise_for_status()
-    anterior = next((c for c in comentarios.json() if MARCA in c["body"]), None)
+    marca = texto.splitlines()[0]      # la primera línea del reporte identifica el modo
+    anterior = next((c for c in comentarios.json() if marca in c["body"]), None)
 
     if anterior:
         respuesta = requests.patch(f"{api}/comments/{anterior['id']}", headers=cabeceras,
@@ -128,12 +133,12 @@ def comentar_pr(numero: int, texto: str) -> str:
     return respuesta.json()["html_url"]
 
 
-def avisar_telegram(pr: dict, filas: list[dict]) -> bool:
+def avisar_telegram(pr: dict, filas: list[dict], modo: str = "agente LangChain") -> bool:
     """Envía la alerta solo si hay hallazgos de prioridad alta. Devuelve True si la envió."""
     altas = [f for f in _reales(filas) if f["prioridad"] == "alta"]
     if not altas:
         return False
-    texto = (f"🚨 <b>PR #{pr['numero_pr']}: {escape(pr['titulo'])}</b> (agente LangChain)\n"
+    texto = (f"🚨 <b>PR #{pr['numero_pr']}: {escape(pr['titulo'])}</b> ({modo})\n"
              f"{len(altas)} hallazgo(s) de prioridad alta:\n"
              + "\n".join(f"• {f['id_amenaza']} — {escape(f['stride'])} ({f['cwe'] or 'sin CWE'})"
                          for f in altas)

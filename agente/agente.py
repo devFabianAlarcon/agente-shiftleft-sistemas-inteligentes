@@ -14,6 +14,7 @@ Componentes:
 
 Uso desde la terminal (en la raíz del repositorio), con GOOGLE_API_KEY definida:
     python agente/agente.py 2
+    python agente/agente.py 2 --reglas      (Nivel 3: decide el sistema experto)
 """
 import sys
 import time
@@ -141,11 +142,19 @@ def _pensamiento(mensaje) -> str:
     return " ".join(p.strip() for p in partes if isinstance(p, str) and p.strip())
 
 
-def analizar_pr(numero: int, llm=None, mostrar_traza: bool = True) -> dict:
-    """Analiza un PR y devuelve el informe, la traza de razonamiento y el tiempo."""
+def analizar_pr(numero: int, llm=None, mostrar_traza: bool = True, usar_reglas: bool = False) -> dict:
+    """Analiza un PR y devuelve el informe, la traza de razonamiento y el tiempo.
+
+    usar_reglas=False  Nivel 2: el agente ReAct decide las amenazas.
+    usar_reglas=True   Nivel 3: el modelo extrae hechos y el sistema experto decide.
+    """
     llm = llm or crear_llm()
-    agente = crear_agente(llm)
     pr = obtener_pr(numero)
+    if usar_reglas:
+        from experto import analizar_con_reglas   # se importa aquí para evitar un ciclo
+        return analizar_con_reglas(pr, llm, mostrar_traza)
+
+    agente = crear_agente(llm)
     mensajes = PROMPT.invoke(pr).to_messages()   # rellena {numero_pr}, {titulo}, {historia}, {diff}
 
     traza = []          # pasos del ciclo Pensamiento -> Acción -> Observación
@@ -200,7 +209,7 @@ def analizar_pr(numero: int, llm=None, mostrar_traza: bool = True) -> dict:
 
 
 if __name__ == "__main__":
-    resultado = analizar_pr(int(sys.argv[1]))
+    resultado = analizar_pr(int(sys.argv[1]), usar_reglas="--reglas" in sys.argv)
     print("=" * 70)
     print(f"PR #{resultado['pr']['numero_pr']}: {len(resultado['informe'].hallazgos)} hallazgo(s) "
           f"en {resultado['segundos']} s")
